@@ -1,0 +1,1601 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "clwy-api 接口文档",
+    "version": "1.0.0",
+    "description": "课程平台接口，分前台和后台两组。前台面向普通用户（浏览、搜索、注册登录、点赞），后台面向管理员（增删改查 + 统计）。除登录和前台公开接口外，其余都需要在请求头带 token。"
+  },
+  "servers": [{ "url": "http://localhost:3000", "description": "本地开发" }],
+  "tags": [
+    { "name": "前台-浏览", "description": "公开接口，不需要 token" },
+    { "name": "前台-认证", "description": "注册和登录，不需要 token" },
+    { "name": "前台-我的", "description": "需要登录，但不限角色" },
+    { "name": "后台-认证", "description": "后台登录拿 token" },
+    { "name": "后台-文章", "description": "练习模块" },
+    { "name": "后台-分类", "description": "课程分类管理" },
+    { "name": "后台-课程", "description": "课程管理，列表带出分类和作者" },
+    { "name": "后台-章节", "description": "章节管理，列表必须带 courseId" },
+    { "name": "后台-设置", "description": "站点设置，单例资源" },
+    { "name": "后台-用户", "description": "用户管理，没有删除接口" },
+    { "name": "后台-统计", "description": "ECharts 数据" }
+  ],
+  "security": [{ "tokenAuth": [] }],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["前台-浏览"],
+        "summary": "首页三块数据",
+        "description": "一次返回推荐课程、热门课程、入门课程，每块最多 10 条。不需要 token。 带了 token 会额外返回 isLiked，不带也能正常访问。",
+        "security": [{}, { "tokenAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "recommendedCourses": { "type": "array", "items": { "$ref": "#/components/schemas/Course" } },
+                        "likesCourses": { "type": "array", "items": { "$ref": "#/components/schemas/Course" } },
+                        "introductoryCourses": { "type": "array", "items": { "$ref": "#/components/schemas/Course" } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "tags": ["前台-浏览"],
+        "summary": "前台分类列表",
+        "description": "只返回 id 和 name，用于导航。不需要 token。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": { "categories": { "type": "array", "items": { "$ref": "#/components/schemas/Category" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courses": {
+      "get": {
+        "tags": ["前台-浏览"],
+        "summary": "前台课程列表（categoryId 必传）",
+        "description": "前台没有「全部课程」页面，必须指定分类。不需要 token。 带了 token 会额外返回 isLiked，不带也能正常访问。",
+        "security": [{}, { "tokenAuth": [] }],
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer" },
+            "description": "不传直接 400"
+          },
+          { "name": "currentPage", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "courses": { "type": "array", "items": { "$ref": "#/components/schemas/Course" } },
+                        "pagination": { "$ref": "#/components/schemas/Pagination" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少 categoryId",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "status": false, "message": "分类 ID 不能为空。" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courses/{id}": {
+      "get": {
+        "tags": ["前台-浏览"],
+        "summary": "前台课程详情",
+        "description": "带出分类、章节目录、讲师信息。不需要 token。",
+        "security": [],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "course": { "$ref": "#/components/schemas/CourseDetail" } } }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/chapters/{id}": {
+      "get": {
+        "tags": ["前台-浏览"],
+        "summary": "前台章节详情",
+        "description": "带出所属课程、讲师，以及同一门课的章节目录。不需要 token。",
+        "security": [],
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "chapter": { "$ref": "#/components/schemas/Chapter" },
+                        "chapters": { "type": "array", "items": { "$ref": "#/components/schemas/Chapter" } },
+                        "prev": { "oneOf": [{ "$ref": "#/components/schemas/Chapter" }, { "type": "null" }] },
+                        "next": { "oneOf": [{ "$ref": "#/components/schemas/Chapter" }, { "type": "null" }] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/settings": {
+      "get": {
+        "tags": ["前台-浏览"],
+        "summary": "前台站点设置",
+        "description": "页脚用：站点名、logo、版权、备案号。不需要 token。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "setting": { "$ref": "#/components/schemas/Setting" } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "tags": ["前台-浏览"],
+        "summary": "搜索课程",
+        "description": "name 可以不传，不传就返回全部。不需要 token。 带了 token 会额外返回 isLiked，不带也能正常访问。",
+        "security": [{}, { "tokenAuth": [] }],
+        "parameters": [
+          { "name": "name", "in": "query", "schema": { "type": "string" }, "description": "课程名模糊搜索" },
+          { "name": "currentPage", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "courses": { "type": "array", "items": { "$ref": "#/components/schemas/Course" } },
+                        "pagination": { "$ref": "#/components/schemas/Pagination" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["前台-认证"],
+        "summary": "前台注册",
+        "description": "role 固定 0、sex 固定 2，都由服务端决定，前端传了也会被丢弃。",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "username", "password"],
+                "properties": {
+                  "email": { "type": "string", "example": "test@clwy.cn" },
+                  "username": { "type": "string", "example": "test" },
+                  "nickname": { "type": "string", "example": "测试用户" },
+                  "password": { "type": "string", "example": "123456", "description": "至少 6 位" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "注册成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["前台-认证"],
+        "summary": "前台登录",
+        "description": "和后台登录的唯一区别：不检查 role，普通用户也能登。",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["login", "password"],
+                "properties": {
+                  "login": { "type": "string", "example": "zhangsan", "description": "用户名或邮箱" },
+                  "password": { "type": "string", "example": "123123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "token": { "type": "string" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": ["前台-我的"],
+        "summary": "当前登录用户",
+        "description": "前端刷新页面后靠它恢复登录态。需要 token。",
+        "responses": {
+          "200": {
+            "description": "成功（不含 password）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/users/info": {
+      "put": {
+        "tags": ["前台-我的"],
+        "summary": "修改个人资料",
+        "description": "只改昵称、公司、简介、头像、性别。邮箱、用户名、密码不在这里改。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nickname": { "type": "string" },
+                  "company": { "type": "string" },
+                  "introduce": { "type": "string" },
+                  "avatar": { "type": "string" },
+                  "sex": { "type": "integer", "enum": [0, 1, 2] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "成功" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/users/account": {
+      "put": {
+        "tags": ["前台-我的"],
+        "summary": "修改账号（邮箱/用户名/密码）",
+        "description": "必须带 oldPassword 校验原密码。没传的字段保持原值。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["oldPassword"],
+                "properties": {
+                  "oldPassword": { "type": "string", "example": "123456" },
+                  "email": { "type": "string" },
+                  "username": { "type": "string" },
+                  "password": { "type": "string", "description": "新密码，至少 6 位" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "成功" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/likes": {
+      "post": {
+        "tags": ["前台-我的"],
+        "summary": "点赞 / 取消点赞",
+        "description": "同一个接口做两件事：没赞过就点赞，赞过就取消。课程点赞数跟着增减。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["courseId"],
+                "properties": { "courseId": { "type": "integer", "example": 1 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "点赞成功 或 已取消点赞",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "status": { "type": "boolean" }, "message": { "type": "string", "example": "点赞成功。" } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "get": {
+        "tags": ["前台-我的"],
+        "summary": "我赞过的课程",
+        "parameters": [
+          { "name": "currentPage", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "courses": { "type": "array", "items": { "$ref": "#/components/schemas/Course" } },
+                        "pagination": { "$ref": "#/components/schemas/Pagination" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/admin/login": {
+      "post": {
+        "tags": ["后台-认证"],
+        "summary": "后台登录",
+        "description": "用户名或邮箱都能登录。只有 role=100 的管理员能进后台。",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["login", "password"],
+                "properties": {
+                  "login": { "type": "string", "example": "admin", "description": "用户名或邮箱" },
+                  "password": { "type": "string", "example": "123123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "登录成功。" },
+                    "data": { "type": "object", "properties": { "token": { "type": "string", "description": "有效期 30 天" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/articles": {
+      "get": {
+        "tags": ["后台-文章"],
+        "summary": "文章列表（分页 + 标题模糊搜索）",
+        "parameters": [
+          { "name": "title", "in": "query", "schema": { "type": "string" }, "description": "标题模糊搜索" },
+          { "name": "currentPage", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "articles": { "type": "array", "items": { "$ref": "#/components/schemas/Article" } },
+                        "pagination": { "$ref": "#/components/schemas/Pagination" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["后台-文章"],
+        "summary": "新增文章",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                  "title": { "type": "string", "example": "Vue3 入门" },
+                  "content": { "type": "string", "example": "正文内容" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "article": { "$ref": "#/components/schemas/Article" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/admin/articles/{id}": {
+      "get": {
+        "tags": ["后台-文章"],
+        "summary": "文章详情",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "article": { "$ref": "#/components/schemas/Article" } } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["后台-文章"],
+        "summary": "更新文章",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": { "title": { "type": "string" }, "content": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "article": { "$ref": "#/components/schemas/Article" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["后台-文章"],
+        "summary": "删除文章",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "删除成功" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/categories": {
+      "get": {
+        "tags": ["后台-分类"],
+        "summary": "分类列表（按 rank 升序）",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": { "categories": { "type": "array", "items": { "$ref": "#/components/schemas/Category" } } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["后台-分类"],
+        "summary": "新增分类",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "rank"],
+                "properties": {
+                  "name": { "type": "string", "example": "前端开发", "description": "2-20 个字符，不能重名" },
+                  "rank": { "type": "integer", "example": 1, "description": "从 1 开始" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "category": { "$ref": "#/components/schemas/Category" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/admin/categories/{id}": {
+      "get": {
+        "tags": ["后台-分类"],
+        "summary": "分类详情",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "category": { "$ref": "#/components/schemas/Category" } } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["后台-分类"],
+        "summary": "更新分类",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "name": { "type": "string" }, "rank": { "type": "integer" } } }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "category": { "$ref": "#/components/schemas/Category" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["后台-分类"],
+        "summary": "删除分类（下面有课程时拒绝）",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "删除成功" },
+          "400": {
+            "description": "该分类下存在课程，不能删除",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "status": false, "message": "该分类下存在课程，不能删除。" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/courses": {
+      "get": {
+        "tags": ["后台-课程"],
+        "summary": "课程列表（带分类和作者，不含正文）",
+        "parameters": [
+          { "name": "categoryId", "in": "query", "schema": { "type": "integer" }, "description": "按分类筛选" },
+          { "name": "name", "in": "query", "schema": { "type": "string" }, "description": "课程名模糊搜索" },
+          { "name": "currentPage", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "courses": { "type": "array", "items": { "$ref": "#/components/schemas/Course" } },
+                        "pagination": { "$ref": "#/components/schemas/Pagination" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["后台-课程"],
+        "summary": "新增课程",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "categoryId", "userId"],
+                "properties": {
+                  "name": { "type": "string", "example": "Vue3 从入门到实战" },
+                  "image": { "type": "string" },
+                  "recommended": { "type": "integer", "enum": [0, 1], "default": 0 },
+                  "introductory": { "type": "integer", "enum": [0, 1], "default": 0 },
+                  "content": { "type": "string" },
+                  "categoryId": { "type": "integer", "example": 1, "description": "必须是已存在的分类 id" },
+                  "userId": { "type": "integer", "example": 1, "description": "必须是已存在的用户 id" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "course": { "$ref": "#/components/schemas/Course" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/admin/courses/{id}": {
+      "get": {
+        "tags": ["后台-课程"],
+        "summary": "课程详情（带分类、作者、正文）",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "course": { "$ref": "#/components/schemas/Course" } } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["后台-课程"],
+        "summary": "更新课程",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "image": { "type": "string" },
+                  "recommended": { "type": "integer", "enum": [0, 1] },
+                  "introductory": { "type": "integer", "enum": [0, 1] },
+                  "content": { "type": "string" },
+                  "categoryId": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "成功" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["后台-课程"],
+        "summary": "删除课程（下面有章节时拒绝）",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "删除成功" },
+          "400": {
+            "description": "该课程下还有章节，无法删除",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "status": false, "message": "该课程下还有章节，无法删除。" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/chapters": {
+      "get": {
+        "tags": ["后台-章节"],
+        "summary": "章节列表（courseId 必传）",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer" },
+            "description": "不传直接 400"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": { "chapters": { "type": "array", "items": { "$ref": "#/components/schemas/Chapter" } } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少 courseId",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" },
+                "example": { "status": false, "message": "请选择课程。" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["后台-章节"],
+        "summary": "新增章节",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "rank", "courseId"],
+                "properties": {
+                  "name": { "type": "string", "example": "第一节 环境搭建" },
+                  "content": { "type": "string" },
+                  "video": { "type": "string" },
+                  "rank": { "type": "integer", "example": 1 },
+                  "courseId": { "type": "integer", "example": 1, "description": "必须是已存在的课程 id" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "chapter": { "$ref": "#/components/schemas/Chapter" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/admin/chapters/{id}": {
+      "get": {
+        "tags": ["后台-章节"],
+        "summary": "章节详情",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "成功" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["后台-章节"],
+        "summary": "更新章节",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "content": { "type": "string" },
+                  "video": { "type": "string" },
+                  "rank": { "type": "integer" },
+                  "courseId": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "成功" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["后台-章节"],
+        "summary": "删除章节",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "删除成功" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/settings": {
+      "get": {
+        "tags": ["后台-设置"],
+        "summary": "查询系统设置（全表只有一条）",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "setting": { "$ref": "#/components/schemas/Setting" } } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["后台-设置"],
+        "summary": "更新系统设置",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "example": "长乐未央" },
+                  "logo": { "type": "string" },
+                  "copyright": { "type": "string" },
+                  "icp": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "成功" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "tags": ["后台-用户"],
+        "summary": "用户列表（email/username 精确，nickname 模糊）",
+        "parameters": [
+          { "name": "email", "in": "query", "schema": { "type": "string" } },
+          { "name": "username", "in": "query", "schema": { "type": "string" } },
+          { "name": "nickname", "in": "query", "schema": { "type": "string" }, "description": "模糊搜索" },
+          { "name": "role", "in": "query", "schema": { "type": "integer", "enum": [0, 100] } },
+          { "name": "currentPage", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "pageSize", "in": "query", "schema": { "type": "integer", "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（不含 password）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "users": { "type": "array", "items": { "$ref": "#/components/schemas/User" } },
+                        "pagination": { "$ref": "#/components/schemas/Pagination" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "tags": ["后台-用户"],
+        "summary": "新增用户",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "username", "password"],
+                "properties": {
+                  "email": { "type": "string", "example": "test@clwy.cn" },
+                  "username": { "type": "string", "example": "test" },
+                  "password": { "type": "string", "example": "123456", "description": "至少 6 位，模型里自动加密" },
+                  "nickname": { "type": "string" },
+                  "avatar": { "type": "string" },
+                  "sex": { "type": "integer", "enum": [0, 1, 2], "default": 2 },
+                  "company": { "type": "string" },
+                  "introduce": { "type": "string" },
+                  "role": { "type": "integer", "enum": [0, 100], "default": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/admin/users/{id}": {
+      "get": {
+        "tags": ["后台-用户"],
+        "summary": "用户详情（不含 password）",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "responses": {
+          "200": { "description": "成功" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["后台-用户"],
+        "summary": "更新用户",
+        "description": "只改昵称不会报邮箱重复（校验器里排除了自己）。没有 DELETE 接口。",
+        "parameters": [{ "$ref": "#/components/parameters/Id" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": { "type": "string" },
+                  "username": { "type": "string" },
+                  "password": { "type": "string" },
+                  "nickname": { "type": "string" },
+                  "avatar": { "type": "string" },
+                  "sex": { "type": "integer", "enum": [0, 1, 2] },
+                  "company": { "type": "string" },
+                  "introduce": { "type": "string" },
+                  "role": { "type": "integer", "enum": [0, 100] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "成功" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/charts/sex": {
+      "get": {
+        "tags": ["后台-统计"],
+        "summary": "用户性别分布（饼图）",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": { "type": "object", "properties": { "value": { "type": "integer" }, "name": { "type": "string" } } }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "message": "查询用户性别成功。",
+                  "data": {
+                    "data": [{ "value": 2, "name": "男性" }, { "value": 0, "name": "女性" }, { "value": 0, "name": "未选择" }]
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/admin/charts/user": {
+      "get": {
+        "tags": ["后台-统计"],
+        "summary": "每月注册人数（折线图）",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "months": { "type": "array", "items": { "type": "string" } },
+                            "values": { "type": "array", "items": { "type": "integer" } }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "status": true,
+                  "message": "查询每月用户数量成功。",
+                  "data": { "data": { "months": ["2026-11"], "values": [2] } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/upload": {
+      "post": {
+        "tags": ["前台-我的"],
+        "summary": "上传图片",
+        "description": "课程封面、用户头像都用它。登录即可调用，管理员也走这个接口。返回的 url 直接存到 course.image 或 user.avatar。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": { "file": { "type": "string", "format": "binary", "description": "单张图片，jpg/png/gif/webp，≤5MB" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "上传成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "boolean" },
+                    "message": { "type": "string" },
+                    "data": {
+                      "type": "object",
+                      "properties": { "url": { "type": "string", "example": "http://localhost:3000/uploads/1732000000000-ab12cd.png" } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "tokenAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "token",
+        "description": "登录接口返回的 token，直接放在请求头 token 里，不加 Bearer 前缀"
+      }
+    },
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "integer" },
+        "description": "记录主键"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "参数错误",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "status": false, "message": "请求参数错误。", "errors": ["分类名称不能为空。"] }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "未认证或权限不足",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "status": false, "message": "未提供 Token，请先登录。" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "资源不存在",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "example": { "status": false, "message": "ID 为 999 的分类未找到" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "boolean", "example": false },
+          "message": { "type": "string" },
+          "errors": { "type": "array", "items": { "type": "string" }, "description": "仅参数校验失败时出现" }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "integer", "example": 3 },
+          "currentPage": { "type": "integer", "example": 1 },
+          "pageSize": { "type": "integer", "example": 10 }
+        }
+      },
+      "Article": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "title": { "type": "string" },
+          "content": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "前端开发" },
+          "rank": { "type": "integer", "example": 1 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Course": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "Vue3 从入门到实战" },
+          "image": { "type": "string", "nullable": true },
+          "recommended": { "type": "integer", "enum": [0, 1] },
+          "introductory": { "type": "integer", "enum": [0, 1] },
+          "likesCount": { "type": "integer" },
+          "chaptersCount": { "type": "integer" },
+          "content": { "type": "string", "description": "列表接口不返回" },
+          "category": { "type": "object", "properties": { "id": { "type": "integer" }, "name": { "type": "string" } } },
+          "user": {
+            "type": "object",
+            "description": "不含 password",
+            "properties": {
+              "id": { "type": "integer" },
+              "username": { "type": "string" },
+              "nickname": { "type": "string" },
+              "avatar": { "type": "string", "nullable": true }
+            }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "isLiked": { "type": "boolean", "description": "当前用户是否点赞。未登录时恒为 false" }
+        }
+      },
+      "CourseDetail": {
+        "type": "object",
+        "description": "前台课程详情：带正文、章节目录和讲师信息",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "image": { "type": "string", "nullable": true },
+          "recommended": { "type": "integer", "enum": [0, 1] },
+          "introductory": { "type": "integer", "enum": [0, 1] },
+          "likesCount": { "type": "integer" },
+          "chaptersCount": { "type": "integer" },
+          "content": { "type": "string" },
+          "category": { "type": "object", "properties": { "id": { "type": "integer" }, "name": { "type": "string" } } },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "id": { "type": "integer" }, "name": { "type": "string" }, "rank": { "type": "integer" } }
+            }
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "username": { "type": "string" },
+              "nickname": { "type": "string" },
+              "avatar": { "type": "string", "nullable": true },
+              "company": { "type": "string", "nullable": true }
+            }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Chapter": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "content": { "type": "string", "nullable": true },
+          "video": { "type": "string", "nullable": true },
+          "rank": { "type": "integer" },
+          "courseId": { "type": "integer" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "email": { "type": "string" },
+          "username": { "type": "string" },
+          "nickname": { "type": "string", "nullable": true },
+          "avatar": { "type": "string", "nullable": true },
+          "sex": { "type": "integer", "enum": [0, 1, 2], "description": "0 男 / 1 女 / 2 未选择" },
+          "company": { "type": "string", "nullable": true },
+          "introduce": { "type": "string", "nullable": true },
+          "role": { "type": "integer", "enum": [0, 100], "description": "0 普通用户 / 100 管理员" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Setting": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string", "example": "长乐未央" },
+          "logo": { "type": "string", "nullable": true },
+          "copyright": { "type": "string", "nullable": true },
+          "icp": { "type": "string", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}
